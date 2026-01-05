@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>Editor評価サイト</title>
+<style>
+body {
+  font-family: sans-serif;
+  background:#f0f2f5;
+  padding:20px;
+}
+.box {
+  background:#fff;
+  padding:15px;
+  margin-bottom:20px;
+  border-radius:10px;
+}
+.editor-card {
+  background:#fafafa;
+  border-radius:10px;
+  padding:15px;
+  margin-bottom:15px;
+}
+.review {
+  border-top:1px solid #ddd;
+  margin-top:10px;
+  padding-top:10px;
+}
+.star {
+  font-size:18px;
+  color:#f5b301;
+}
+small {
+  color:#666;
+}
+</style>
+</head>
+<body>
+
+<h1>Editor評価サイト</h1>
+
+<div class="box">
+<h2>Editor追加</h2>
+<input id="editorName" placeholder="Editor名">
+<button onclick="addEditor()">追加</button>
+</div>
+
+<div class="box">
+<h2>評価投稿</h2>
+<select id="editorSelect"></select>
+<input type="number" id="score" min="1" max="5" placeholder="総合評価（1〜5）">
+<input type="number" id="speed" min="1" max="5" placeholder="納品速度（1〜5）">
+<input type="number" id="quality" min="1" max="5" placeholder="クオリティ（1〜5）">
+<textarea id="comment" placeholder="理由"></textarea>
+<button onclick="addReview()">投稿</button>
+</div>
+
+<div class="box">
+<h2>Editor一覧</h2>
+<div id="editorList"></div>
+</div>
+
+<script>
+let editors = JSON.parse(localStorage.getItem("editors")) || [];
+
+function save() {
+  localStorage.setItem("editors", JSON.stringify(editors));
+}
+
+function stars(num) {
+  if (num === "未評価") return "未評価";
+  const r = Math.round(num);
+  return "★".repeat(r) + "☆".repeat(5 - r);
+}
+
+function addEditor() {
+  const name = editorName.value.trim();
+  if (!name) return;
+  editors.push({ name, reviews: [] });
+  editorName.value = "";
+  save();
+  render();
+}
+
+function addReview() {
+  if (!score.value || !speed.value || !quality.value) {
+    alert("評価はすべて1〜5で入力してください");
+    return;
+  }
+
+  const idx = editorSelect.value;
+  editors[idx].reviews.push({
+    score: +score.value,
+    speed: +speed.value,
+    quality: +quality.value,
+    comment: comment.value,
+    date: new Date().toLocaleString()
+  });
+
+  comment.value = "";
+  save();
+  render();
+}
+
+function deleteReview(ei, ri) {
+  editors[ei].reviews.splice(ri, 1);
+  save();
+  render();
+}
+
+function editReview(ei, ri) {
+  const r = editors[ei].reviews[ri];
+  const newComment = prompt("理由を編集", r.comment);
+  if (newComment !== null) {
+    r.comment = newComment;
+    save();
+    render();
+  }
+}
+
+function render() {
+  editorSelect.innerHTML = "";
+  editorList.innerHTML = "";
+
+  editors.forEach((e, ei) => {
+    editorSelect.add(new Option(e.name, ei));
+
+    let avg = "未評価";
+    if (e.reviews.length) {
+      avg = (
+        e.reviews.reduce((a, r) => a + r.score, 0)
+        / e.reviews.length
+      ).toFixed(1);
+    }
+
+    const card = document.createElement("div");
+    card.className = "editor-card";
+    card.innerHTML = `
+      <h3>${e.name}</h3>
+      <div class="star">${stars(avg)}</div>
+      <small>平均 ${avg}（${e.reviews.length}件）</small>
+    `;
+
+    e.reviews.forEach((r, ri) => {
+      card.innerHTML += `
+        <div class="review">
+          ⭐ ${stars(r.score)}<br>
+          速度:${r.speed} / 品質:${r.quality}<br>
+          理由：${r.comment || "なし"}<br>
+          <small>${r.date}</small><br>
+          <button onclick="editReview(${ei},${ri})">編集</button>
+          <button onclick="deleteReview(${ei},${ri})">削除</button>
+        </div>
+      `;
+    });
+
+    editorList.appendChild(card);
+  });
+}
+
+render();
+</script>
+
+</body>
+</html>
